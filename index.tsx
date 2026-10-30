@@ -149,7 +149,7 @@ const onConnectionOpen = () => patchSocket();
 export default definePlugin({
     name: "PlatformSpoofer",
     description: "Spoof the platform (Desktop, Web, Android, iOS, Xbox, PlayStation, VR) other users see you on. Keep your status set to Online.",
-    authors: [{ name: "_Dr1zzyx_", id: 0n }, { name: "clem.la", id: 868170669412745216n }], // replace 0n with your Discord user ID
+    authors: [{ name: "_Dr1zzyx_", id: 515893584420143125n }, { name: "clem.la", id: 868170669412745216n }],
     settings,
 
     start() {
