@@ -28,7 +28,7 @@ const Gateway = findByPropsLazy("getSocket");
 const settings = definePluginSettings({
     platform: {
         type: OptionType.SELECT,
-        description: "Which platform other users should see you on. Note: When set to VR, you may not always see the VR indicator on your own account, but other users will still see you as being on VR.",
+        description: "Which platform other users should see you on. Note: When set to VR, you may not always see the VR indicator on your own account. In my experience, the separate Platform Indicator plugin often shows it anyway. Other users should still see you as being on VR. These are personal observations and have not been fully verified, so behavior may vary.",
         options: [
             ...(Object.entries(PLATFORMS) as [PlatformId, typeof PLATFORMS[PlatformId]][]).map(([value, { label }]) => ({
                 label,
