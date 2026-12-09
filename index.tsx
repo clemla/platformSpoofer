@@ -1,4 +1,5 @@
 /*
+ * [PATCHED]
  * Equicord, a modification for Discord's desktop app
  * Platform Spoofer - ported from the standalone console script by _Dr1zzyx_ https://github.com/DeusDrizzyy/Discord-Platform-Spoofer
  * From discord preview discord server https://discord.com/channels/603970300668805120/1555688172850118767/1555688172850118767
@@ -148,20 +149,21 @@ const onConnectionOpen = () => patchSocket();
 
 export default definePlugin({
     name: "PlatformSpoofer",
-    description: "Spoof the platform (Desktop, Web, Android, iOS, Xbox, PlayStation, VR) other users see you on. Keep your status set to Online.",
+    // description: "Spoof the platform (Desktop, Web, Android, iOS, Xbox, PlayStation, VR) other users see you on. Keep your status set to Online.",
+    description: "[PATCHED] The plugin currently doesn't work and makes your fully log-out."
     authors: [{ name: "_Dr1zzyx_", id: 515893584420143125n }, { name: "clem.la", id: 868170669412745216n }],
     settings,
 
     start() {
-        FluxDispatcher.subscribe("CONNECTION_OPEN", onConnectionOpen);
+        // FluxDispatcher.subscribe("CONNECTION_OPEN", onConnectionOpen);
 
-        if (patchSocket()) reconnect();
+        // if (patchSocket()) reconnect();
     },
 
     stop() {
-        FluxDispatcher.unsubscribe("CONNECTION_OPEN", onConnectionOpen);
+        // FluxDispatcher.unsubscribe("CONNECTION_OPEN", onConnectionOpen);
 
-        unpatchSocket();
-        reconnect(); // reconnect so your real platform is restored
+        // unpatchSocket();
+        // reconnect(); // reconnect so your real platform is restored
     }
 });
