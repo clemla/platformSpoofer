@@ -1,2 +1,11 @@
- * Platform Spoofer - ported from the standalone console script by _Dr1zzyx_ https://github.com/DeusDrizzyy/Discord-Platform-Spoofer
- * From discord preview discord server https://discord.com/channels/603970300668805120/1555688172850118767/1555688172850118767
+# Platform Spoofer
+
+<badge>DISABLED — PATCHED</badge>
+
+**Platform Spoofer has been patched and is permanently disabled in this repository.**
+
+The plugin no longer modifies Discord Gateway IDENTIFY properties or changes the platform shown to other users. Its previous spoofing implementation has been removed.
+
+When the plugin starts, it invalidates the current Gateway session and closes the active WebSocket (if one exists). Discord then reconnects with a fresh session and reports the real client platform.
+
+This repository is retained as a disabled placeholder. Enabling platform spoofing is intentionally not supported.
