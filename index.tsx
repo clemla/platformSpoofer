@@ -150,7 +150,7 @@ import definePlugin, { OptionType } from "@utils/types";
 export default definePlugin({
     name: "PlatformSpoofer",
     // description: "Spoof the platform (Desktop, Web, Android, iOS, Xbox, PlayStation, VR) other users see you on. Keep your status set to Online.",
-    description: "[PATCHED] The plugin currently doesn't work and makes your fully log-out."
+    description: "[PATCHED] The plugin currently doesn't work and makes your fully log-out.",
     authors: [{ name: "_Dr1zzyx_", id: 515893584420143125n }, { name: "clem.la", id: 868170669412745216n }],
     // settings,
 
