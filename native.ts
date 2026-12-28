@@ -6,16 +6,13 @@
  * Personal Meta/Discord VR headless-session bridge.
  */
 
-import { app, safeStorage, shell, type IpcMainInvokeEvent } from "electron";
-import { createHash, randomBytes } from "node:crypto";
+import { app, safeStorage, type IpcMainInvokeEvent } from "electron";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const API = "https://discord.com/api/v10";
 const CLIENT_ID = "1417273808645259344";
 const REDIRECT_URI = "https://oculus.com/oauth_account_linking/login_redirect";
-const AUTHORIZE_URL = "https://discord.com/oauth2/authorize";
-const SCOPES = ["identify", "activities.read", "activities.write"];
 const INTERVAL_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -28,8 +25,6 @@ type Tokens = {
 };
 
 type PendingLogin = {
-    verifier: string;
-    state: string;
     discordUserId: string;
     createdAt: number;
 };
@@ -171,20 +166,8 @@ async function tick() {
 
 export async function beginLogin(event: IpcMainInvokeEvent, discordUserId: string) {
     assertSender(event);
-    if (!/^\d{17,20}$/.test(discordUserId)) throw new Error("No Discord account is currently logged in.");
-    const verifier = randomBytes(32).toString("base64url");
-    const challenge = createHash("sha256").update(verifier).digest("base64url");
-    const state = randomBytes(16).toString("base64url");
-    pendingLogin = { verifier, state, discordUserId, createdAt: Date.now() };
-    const url = new URL(AUTHORIZE_URL);
-    url.searchParams.set("client_id", CLIENT_ID);
-    url.searchParams.set("response_type", "code");
-    url.searchParams.set("redirect_uri", REDIRECT_URI);
-    url.searchParams.set("scope", SCOPES.join(" "));
-    url.searchParams.set("state", state);
-    url.searchParams.set("code_challenge", challenge);
-    url.searchParams.set("code_challenge_method", "S256");
-    await shell.openExternal(url.toString());
+    if (!/^\\d{17,20}$/.test(discordUserId)) throw new Error("No Discord account is currently logged in.");
+    pendingLogin = { discordUserId, createdAt: Date.now() };
     return { opened: true };
 }
 
@@ -196,15 +179,16 @@ export async function completeLogin(event: IpcMainInvokeEvent, redirectUrl: stri
     if (pending.discordUserId !== currentDiscordUserId) throw new Error("The Discord account changed during OAuth. Start again.");
     const redirect = new URL(redirectUrl);
     const code = redirect.searchParams.get("code");
-    const state = redirect.searchParams.get("state");
+    if (redirect.origin !== "https://oculus.com" || redirect.pathname !== "/oauth_account_linking/login_redirect")
+        throw new Error("Unexpected OAuth redirect URL.");
+    const oauthError = redirect.searchParams.get("error");
+    if (oauthError) throw new Error(`OAuth authorization failed: ${oauthError}`);
     if (!code) throw new Error("The redirect URL does not contain an OAuth code.");
-    if (state && state !== pending.state) throw new Error("OAuth state mismatch. Start again.");
     const body = new URLSearchParams({
         grant_type: "authorization_code",
         code,
         redirect_uri: REDIRECT_URI,
-        client_id: CLIENT_ID,
-        code_verifier: pending.verifier
+        client_id: CLIENT_ID
     });
     const response = await request(`${API}/oauth2/token`, {
         method: "POST",
