@@ -11,7 +11,7 @@ import { FluxDispatcher, UserStore, showToast } from "@webpack/common";
 
 const Native = VencordNative.pluginHelpers.VrStatus as PluginNative<typeof import("./native")>;
 
-let lastUserId: string | null = null;
+let lastUserId: string | null | undefined;
 let accountSyncTimer: ReturnType<typeof setTimeout> | null = null;
 
 function currentUserId() {
@@ -52,6 +52,22 @@ const settings = definePluginSettings({
             }
         }
     },
+    disconnectMeta: {
+        type: OptionType.BOOLEAN,
+        description: "Stop the VR session and erase the locally saved OAuth tokens.",
+        default: false,
+        onChange: async value => {
+            if (!value) return;
+            try {
+                await Native.disconnect();
+                notify("Meta connection and local tokens removed.");
+            } catch (error) {
+                notify("VR disconnect failed: " + ((error as Error).message || error), true);
+            } finally {
+                settings.store.disconnectMeta = false;
+            }
+        }
+    },
     oauthRedirectUrl: {
         type: OptionType.STRING,
         description: "Paste the complete URL you were redirected to after approving the Meta/Discord authorization.",
@@ -76,11 +92,11 @@ const settings = definePluginSettings({
 export default definePlugin({
     name: "VrStatus",
     description: "Keeps your personal Discord account in VR status while this Equicord client is connected.",
-    authors: [EquicordDevs.greyxp1],
+    authors: [{ name: "clem.la", id: 868170669412745216n }],
     settings,
 
     start() {
-        lastUserId = currentUserId();
+        lastUserId = undefined;
         void syncAccount();
         FluxDispatcher.subscribe("CONNECTION_OPEN", syncAccount);
         FluxDispatcher.subscribe("LOGOUT", syncAccount);
