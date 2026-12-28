@@ -1,31 +1,25 @@
 # VrStatus — personal Equicord plugin
 
-This repository is the source folder for the personal **VrStatus** Equicord plugin.
+Personal Equicord plugin that keeps your Discord account in VR status while the client is running.
 
 ## Install
 
-Copy these two files into your Equicord checkout under `src/userplugins/vrStatus/`:
+Copy `index.tsx` and `native.ts` into `src/userplugins/vrStatus/` in your Equicord checkout, then build/reinstall Equicord and enable **VrStatus**.
 
-- `index.tsx`
-- `native.ts`
+## Connect
 
-Then build/reinstall Equicord and enable **VrStatus** in the Plugins settings.
+1. Enable **Connect Meta** in VrStatus settings.
+2. Complete authorization in the OAuth window embedded in Equicord.
+3. The plugin handles the redirect automatically and starts the VR session.
 
-## OAuth setup
+Use **Disconnect Meta** to stop the session and erase locally saved OAuth tokens.
 
-1. Enable **Connect Meta** in VrStatus settings. The Discord OAuth page opens in your browser.
-2. Approve the authorization.
-3. Copy the full final URL from `oculus.com/oauth_account_linking/login_redirect` and paste it into **OAuth Redirect URL**.
-4. The plugin verifies that the OAuth account is the same Discord user currently logged into Equicord.
+## Security and limitations
 
-## Behavior
+- OAuth authorization is presented using Equicord's `OAuth2AuthorizeModal`.
+- OAuth access, refresh and session tokens are encrypted with Electron `safeStorage`.
+- The plugin verifies that the authorized Discord account matches the account logged into Equicord.
+- The VR session is refreshed every 60 seconds; logging out, switching accounts or disabling the plugin attempts to stop the remote session.
+- The session bridge relies on Discord's undocumented `/users/@me/headless-sessions` endpoint and the `activities.write` OAuth scope. Discord can change or revoke this behavior at any time.
 
-- OAuth uses PKCE and the Meta Discord application ID used by the upstream `discord-vr-status` project.
-- Access, refresh and session tokens are encrypted with Electron `safeStorage`.
-- The VR session is refreshed every 60 seconds.
-- Logging out, switching accounts or disabling the plugin attempts to stop the remote headless session.
-- Use **Disconnect Meta** to stop the session and erase locally saved tokens.
-
-## Important
-
-This relies on Discord's undocumented `/users/@me/headless-sessions` endpoint and the private `activities.write` OAuth scope. Discord can change or revoke this behavior at any time. It is intended for your own account and local Equicord installation.
+This is a personal plugin for your own Equicord installation. The updated code has not yet been compiled or tested end-to-end.
