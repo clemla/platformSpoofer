@@ -1,169 +1,112 @@
 /*
- * [PATCHED]
- * Equicord, a modification for Discord's desktop app
- * Platform Spoofer - ported from the standalone console script by _Dr1zzyx_ https://github.com/DeusDrizzyy/Discord-Platform-Spoofer
- * From discord preview discord server https://discord.com/channels/603970300668805120/1555688172850118767/1555688172850118767
+ * Vencord, a Discord client mod
+ * Copyright (c) 2026 Vencord and contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
 import { definePluginSettings } from "@api/Settings";
-import definePlugin, { OptionType } from "@utils/types";
-// import { findByPropsLazy } from "@webpack";
-// import { FluxDispatcher } from "@webpack/common";
+import definePlugin, { OptionType, PluginNative } from "@utils/types";
+import { FluxDispatcher, UserStore, showToast } from "@webpack/common";
 
-// const IDENTIFY = 2;
+const Native = VencordNative.pluginHelpers.VrStatus as PluginNative<typeof import("./native")>;
 
-// const PLATFORMS = {
-//     windows: { label: "Windows (Discord Desktop)", browser: "Discord Client" },
-//     web: { label: "Web (Discord Web)", browser: "Discord Web" },
-//     android: { label: "Android (Discord Mobile)", browser: "Discord Android" },
-//     ios: { label: "iOS (Discord Mobile)", browser: "Discord iOS" },
-//     xbox: { label: "Xbox (Discord Console)", browser: "Discord Embedded" },
-//     playstation: { label: "PlayStation (Discord Console)", browser: "Discord Embedded" },
-//     vr: { label: "VR (Discord VR)", browser: "Discord VR" }
-// } as const;
+let lastUserId: string | null | undefined;
+let accountSyncTimer: ReturnType<typeof setTimeout> | null = null;
 
-// type PlatformId = keyof typeof PLATFORMS;
+function currentUserId() {
+    return UserStore.getCurrentUser()?.id ?? null;
+}
 
-// const Gateway = findByPropsLazy("getSocket");
+function notify(text: string, critical = false) {
+    showToast({ text, variant: critical ? "critical" : "success" });
+}
 
-// const settings = definePluginSettings({
-//     platform: {
-//         type: OptionType.SELECT,
-//         description: "Which platform other users should see you on. Note: When set to VR, you may not always see the VR indicator on your own account. In my experience, the separate Platform Indicator plugin often shows it anyway. Other users should still see you as being on VR. These are personal observations and have not been fully verified, so behavior may vary.",
-//         options: [
-//             ...(Object.entries(PLATFORMS) as [PlatformId, typeof PLATFORMS[PlatformId]][]).map(([value, { label }]) => ({
-//                 label,
-//                 value,
-//                 default: value === "android"
-//             })),
-//             { label: "Custom (use the browser string below)", value: "custom" }
-//         ],
-//         onChange: () => maybeReconnect()
-//     },
-//     customBrowser: {
-//         type: OptionType.STRING,
-//         description: "Browser string sent when the platform is set to Custom",
-//         default: "Discord Android",
-//         onChange: () => maybeReconnect()
-//     },
-//     reconnectOnChange: {
-//         type: OptionType.BOOLEAN,
-//         description: "Automatically reconnect to the gateway when you change a setting (required for it to take effect)",
-//         default: true
-//     },
-//     logChanges: {
-//         type: OptionType.BOOLEAN,
-//         description: "Log spoofing activity to the console",
-//         default: false
-//     }
-// });
+async function syncAccount() {
+    const userId = currentUserId();
+    if (userId === lastUserId) return;
+    lastUserId = userId;
+    try {
+        await Native.syncAccount(userId);
+    } catch (error) {
+        console.error("[VrStatus]", error);
+        notify(`VR status: ${(error as Error).message || error}`, true);
+    }
+}
 
-// let patchedSocket: any = null;
-// let originalSend: ((...args: any[]) => any) | null = null;
-
-// function log(...args: any[]) {
-//     if (settings.store.logChanges) console.log("[PlatformSpoofer]", ...args);
-// }
-
-// function getBrowser(): string {
-//     const { platform, customBrowser } = settings.store;
-//     if (platform === "custom") return customBrowser?.trim() || PLATFORMS.windows.browser;
-//     return PLATFORMS[platform as PlatformId]?.browser ?? PLATFORMS.windows.browser;
-// }
-
-// function patchSocket() {
-//     let socket: any;
-//     try {
-//         socket = Gateway.getSocket();
-//     } catch {
-//         return false;
-//     }
-
-//     if (!socket || typeof socket.send !== "function") return false;
-//     if (patchedSocket === socket) return true;
-
-//     unpatchSocket();
-
-//     const orig = socket.send;
-//     originalSend = orig;
-//     patchedSocket = socket;
-
-//     socket.send = function (this: any, op: number, data: any, ...args: any[]) {
-//         if (op === IDENTIFY && data?.properties) {
-//             const browser = getBrowser();
-
-//             if (data.properties.browser !== browser) {
-//                 data = { ...data, properties: { ...data.properties, browser } };
-//                 log("Spoofed IDENTIFY browser as", browser);
-//             }
-//         }
-
-//         return Reflect.apply(orig, this, [op, data, ...args]);
-//     };
-
-//     log("Gateway socket patched");
-//     return true;
-// }
-
-// function unpatchSocket() {
-//     if (patchedSocket && originalSend) {
-//         try {
-//             patchedSocket.send = originalSend;
-//         } catch { }
-//     }
-
-//     patchedSocket = null;
-//     originalSend = null;
-// }
-
-// function reconnect() {
-//     let socket: any;
-//     try {
-//         socket = Gateway.getSocket();
-//     } catch {
-//         return false;
-//     }
-
-//     if (!socket) return false;
-
-//     socket.sessionId = null;
-//     socket.seq = 0;
-
-//     const ws: WebSocket | undefined = socket.webSocket;
-//     if (ws && ws.readyState < WebSocket.CLOSING) {
-//         ws.close(1000);
-//         return true;
-//     }
-
-//     return false;
-// }
-
-// function maybeReconnect() {
-//     if (!settings.store.reconnectOnChange) return;
-//     patchSocket();
-//     reconnect();
-// }
-
-// // The gateway socket object can be recreated, so re-apply the patch whenever a connection opens.
-// const onConnectionOpen = () => patchSocket();
+const settings = definePluginSettings({
+    connectMeta: {
+        type: OptionType.BOOLEAN,
+        description: "Authorize Meta/Discord OAuth for the Discord account currently logged in. Turn on, complete authorization in the browser, then paste the redirect URL below.",
+        default: false,
+        onChange: async value => {
+            if (!value) return;
+            try {
+                const userId = currentUserId();
+                if (!userId) throw new Error("Log into Discord first.");
+                await Native.beginLogin(userId);
+                notify("Meta authorization opened in your browser. Paste the final oculus.com redirect URL in the field below.");
+            } catch (error) {
+                settings.store.connectMeta = false;
+                notify(`VR status: ${(error as Error).message || error}`, true);
+            }
+        }
+    },
+    disconnectMeta: {
+        type: OptionType.BOOLEAN,
+        description: "Stop the VR session and erase the locally saved OAuth tokens.",
+        default: false,
+        onChange: async value => {
+            if (!value) return;
+            try {
+                await Native.disconnect();
+                notify("Meta connection and local tokens removed.");
+            } catch (error) {
+                notify("VR disconnect failed: " + ((error as Error).message || error), true);
+            } finally {
+                settings.store.disconnectMeta = false;
+            }
+        }
+    },
+    oauthRedirectUrl: {
+        type: OptionType.STRING,
+        description: "Paste the complete URL you were redirected to after approving the Meta/Discord authorization.",
+        default: "",
+        onChange: async value => {
+            const url = value.trim();
+            if (!url) return;
+            try {
+                const userId = currentUserId();
+                if (!userId) throw new Error("No Discord account is currently logged in.");
+                await Native.completeLogin(url, userId);
+                settings.store.oauthRedirectUrl = "";
+                settings.store.connectMeta = false;
+                notify("VR status connected. Your account should now show VR.");
+            } catch (error) {
+                notify(`VR OAuth failed: ${(error as Error).message || error}`, true);
+            }
+        }
+    }
+});
 
 export default definePlugin({
-    name: "PlatformSpoofer",
-    // description: "Spoof the platform (Desktop, Web, Android, iOS, Xbox, PlayStation, VR) other users see you on. Keep your status set to Online.",
-    description: "[PATCHED] The plugin currently doesn't work and makes your fully log-out.",
-    authors: [{ name: "_Dr1zzyx_", id: 515893584420143125n }, { name: "clem.la", id: 868170669412745216n }],
-    // settings,
+    name: "VrStatus",
+    description: "Keeps your personal Discord account in VR status while this Equicord client is connected.",
+    authors: [{ name: "clem.la", id: 868170669412745216n }],
+    settings,
 
     start() {
-        // FluxDispatcher.subscribe("CONNECTION_OPEN", onConnectionOpen);
-
-        // if (patchSocket()) reconnect();
+        lastUserId = undefined;
+        void syncAccount();
+        FluxDispatcher.subscribe("CONNECTION_OPEN", syncAccount);
+        FluxDispatcher.subscribe("LOGOUT", syncAccount);
+        accountSyncTimer = setInterval(() => void syncAccount(), 15_000);
     },
 
     stop() {
-        // FluxDispatcher.unsubscribe("CONNECTION_OPEN", onConnectionOpen);
-
-        // unpatchSocket();
-        // reconnect(); // reconnect so your real platform is restored
+        FluxDispatcher.unsubscribe("CONNECTION_OPEN", syncAccount);
+        FluxDispatcher.unsubscribe("LOGOUT", syncAccount);
+        if (accountSyncTimer) clearInterval(accountSyncTimer);
+        accountSyncTimer = null;
+        void Native.syncAccount(null).catch(console.error);
     }
 });
