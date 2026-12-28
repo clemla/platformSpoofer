@@ -1,11 +1,14 @@
-# Platform Spoofer
+# Personal Equicord plugins
 
-<badge>DISABLED — PATCHED</badge>
+This repository contains two separate things:
 
-**Platform Spoofer has been patched and is permanently disabled in this repository.**
+- The original `PlatformSpoofer` placeholder at the root remains disabled. It does not patch Gateway IDENTIFY.
+- `src/userplugins/vrStatus` is a separate **personal Equicord plugin** that uses Meta OAuth and Discord headless sessions to show the logged-in account as VR.
 
-The plugin no longer modifies Discord Gateway IDENTIFY properties or changes the platform shown to other users. Its previous spoofing implementation has been removed.
+## Install VrStatus
 
-When the plugin starts, it invalidates the current Gateway session and closes the active WebSocket (if one exists). Discord then reconnects with a fresh session and reports the real client platform.
+Copy `src/userplugins/vrStatus` into the same path in your Equicord source checkout, build Equicord, then enable **VrStatus** in the plugin settings.
 
-This repository is retained as a disabled placeholder. Enabling platform spoofing is intentionally not supported.
+See [the plugin README](src/userplugins/vrStatus/README.md) for the OAuth setup and behavior.
+
+The VR feature relies on Discord's undocumented headless-session endpoint and private OAuth scope. It is intended for your own account and local Equicord installation.
