@@ -75,6 +75,7 @@ async function loadTokens(): Promise<Tokens | null> {
 async function request(url: string, init: RequestInit = {}) {
     const headers = new Headers(init.headers);
     if (!headers.has("Accept")) headers.set("Accept", "application/json");
+    if (!headers.has("User-Agent")) headers.set("User-Agent", "Equicord VrStatus (personal plugin)");
     const response = await fetch(url, {
         ...init,
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
