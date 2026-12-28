@@ -49,7 +49,7 @@ const settings = definePluginSettings({
                 const userId = currentUserId();
                 if (!userId) throw new Error("Log into Discord first.");
 
-                await Native.beginLogin(userId);
+                const { codeChallenge } = await Native.beginLogin(userId);
                 openModal(props => (
                     <OAuth2AuthorizeModal
                         {...props}
@@ -58,6 +58,8 @@ const settings = definePluginSettings({
                         redirectUri={REDIRECT_URI}
                         permissions={0n}
                         clientId={CLIENT_ID}
+                        codeChallenge={codeChallenge}
+                        codeChallengeMethod="S256"
                         cancelCompletesFlow={false}
                         callback={async ({ location }: { location?: string; }) => {
                             if (!location) {
