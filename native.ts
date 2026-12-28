@@ -173,40 +173,62 @@ export async function beginLogin(event: IpcMainInvokeEvent, discordUserId: strin
 
 export async function completeLogin(event: IpcMainInvokeEvent, redirectUrl: string, currentDiscordUserId: string) {
     assertSender(event);
-    const pending = pendingLogin;
-    pendingLogin = null;
-    if (!pending || Date.now() - pending.createdAt > 10 * 60_000) throw new Error("OAuth login expired. Start the connection again.");
-    if (pending.discordUserId !== currentDiscordUserId) throw new Error("The Discord account changed during OAuth. Start again.");
-    const redirect = new URL(redirectUrl);
-    const code = redirect.searchParams.get("code");
-    if (redirect.origin !== "https://oculus.com" || redirect.pathname !== "/oauth_account_linking/login_redirect")
-        throw new Error("Unexpected OAuth redirect URL.");
-    const oauthError = redirect.searchParams.get("error");
-    if (oauthError) throw new Error(`OAuth authorization failed: ${oauthError}`);
-    if (!code) throw new Error("The redirect URL does not contain an OAuth code.");
-    const body = new URLSearchParams({
-        grant_type: "authorization_code",
-        code,
-        redirect_uri: REDIRECT_URI,
-        client_id: CLIENT_ID
-    });
-    const response = await request(`${API}/oauth2/token`, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body
-    }) as { access_token?: string; refresh_token?: string; expires_in?: number };
-    if (!response.access_token || !response.refresh_token) throw new Error("Discord returned an incomplete OAuth token response.");
-    await verifyAccount(response.access_token, currentDiscordUserId);
-    tokens = {
-        accessToken: response.access_token,
-        refreshToken: response.refresh_token,
-        expiresAt: Date.now() + (Number(response.expires_in) || 3600) * 1000,
-        sessionToken: null,
-        discordUserId: currentDiscordUserId
-    };
-    await saveTokens();
-    await startForAccount(currentDiscordUserId);
-    return { connected: true };
+    let stage = "validating OAuth callback";
+    try {
+        const pending = pendingLogin;
+        pendingLogin = null;
+        if (!pending || Date.now() - pending.createdAt > 10 * 60_000) throw new Error("OAuth login expired. Start the connection again.");
+        if (pending.discordUserId !== currentDiscordUserId) throw new Error("The Discord account changed during OAuth. Start again.");
+
+        let redirect: URL;
+        try {
+            redirect = new URL(redirectUrl);
+        } catch {
+            throw new Error("Meta returned an invalid redirect URL.");
+        }
+
+        const code = redirect.searchParams.get("code");
+        if (redirect.origin !== "https://oculus.com" || redirect.pathname !== "/oauth_account_linking/login_redirect")
+            throw new Error("Unexpected OAuth redirect URL.");
+        const oauthError = redirect.searchParams.get("error");
+        if (oauthError) throw new Error(`OAuth authorization failed: ${oauthError}`);
+        if (!code) throw new Error("The redirect URL does not contain an OAuth code.");
+
+        stage = "exchanging OAuth code with Discord";
+        const body = new URLSearchParams({
+            grant_type: "authorization_code",
+            code,
+            redirect_uri: REDIRECT_URI,
+            client_id: CLIENT_ID
+        });
+        const response = await request(`${API}/oauth2/token`, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body
+        }) as { access_token?: string; refresh_token?: string; expires_in?: number };
+        if (!response.access_token || !response.refresh_token) throw new Error("Discord returned an incomplete OAuth token response.");
+
+        stage = "verifying the Discord account";
+        await verifyAccount(response.access_token, currentDiscordUserId);
+        tokens = {
+            accessToken: response.access_token,
+            refreshToken: response.refresh_token,
+            expiresAt: Date.now() + (Number(response.expires_in) || 3600) * 1000,
+            sessionToken: null,
+            discordUserId: currentDiscordUserId
+        };
+
+        stage = "saving encrypted OAuth tokens";
+        await saveTokens();
+
+        stage = "creating the Discord VR session";
+        await startForAccount(currentDiscordUserId);
+        return { connected: true as const };
+    } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(`[VrStatus] completeLogin failed while ${stage}:`, error);
+        return { connected: false as const, error: `${stage}: ${message}` };
+    }
 }
 
 async function startForAccount(userId: string) {
