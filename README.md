@@ -1,14 +1,31 @@
-# Personal Equicord plugins
+# VrStatus — personal Equicord plugin
 
-This repository contains two separate things:
+This repository is the source folder for the personal **VrStatus** Equicord plugin.
 
-- The original `PlatformSpoofer` placeholder at the root remains disabled. It does not patch Gateway IDENTIFY.
-- `src/userplugins/vrStatus` is a separate **personal Equicord plugin** that uses Meta OAuth and Discord headless sessions to show the logged-in account as VR.
+## Install
 
-## Install VrStatus
+Copy these two files into your Equicord checkout under `src/userplugins/vrStatus/`:
 
-Copy `src/userplugins/vrStatus` into the same path in your Equicord source checkout, build Equicord, then enable **VrStatus** in the plugin settings.
+- `index.tsx`
+- `native.ts`
 
-See [the plugin README](src/userplugins/vrStatus/README.md) for the OAuth setup and behavior.
+Then build/reinstall Equicord and enable **VrStatus** in the Plugins settings.
 
-The VR feature relies on Discord's undocumented headless-session endpoint and private OAuth scope. It is intended for your own account and local Equicord installation.
+## OAuth setup
+
+1. Enable **Connect Meta** in VrStatus settings. The Discord OAuth page opens in your browser.
+2. Approve the authorization.
+3. Copy the full final URL from `oculus.com/oauth_account_linking/login_redirect` and paste it into **OAuth Redirect URL**.
+4. The plugin verifies that the OAuth account is the same Discord user currently logged into Equicord.
+
+## Behavior
+
+- OAuth uses PKCE and the Meta Discord application ID used by the upstream `discord-vr-status` project.
+- Access, refresh and session tokens are encrypted with Electron `safeStorage`.
+- The VR session is refreshed every 60 seconds.
+- Logging out, switching accounts or disabling the plugin attempts to stop the remote headless session.
+- Use **Disconnect Meta** to stop the session and erase locally saved tokens.
+
+## Important
+
+This relies on Discord's undocumented `/users/@me/headless-sessions` endpoint and the private `activities.write` OAuth scope. Discord can change or revoke this behavior at any time. It is intended for your own account and local Equicord installation.
