@@ -156,7 +156,6 @@ async function tick() {
     try {
         await createOrRefreshSession();
     } catch (error) {
-        console.error("[VrStatus]", error);
         const message = String((error as Error).message || error);
         if (/invalid_grant|401|403/i.test(message)) {
             await stopSession(false);
@@ -177,7 +176,6 @@ export async function beginLogin(event: IpcMainInvokeEvent, discordUserId: strin
 
 export async function completeLogin(event: IpcMainInvokeEvent, redirectUrl: string, currentDiscordUserId: string) {
     assertSender(event);
-    let stage = "validating OAuth callback";
     try {
         const pending = pendingLogin;
         pendingLogin = null;
@@ -198,7 +196,6 @@ export async function completeLogin(event: IpcMainInvokeEvent, redirectUrl: stri
         if (oauthError) throw new Error(`OAuth authorization failed: ${oauthError}`);
         if (!code) throw new Error("The redirect URL does not contain an OAuth code.");
 
-        stage = "exchanging OAuth code with Discord";
         const body = new URLSearchParams({
             grant_type: "authorization_code",
             code,
@@ -213,7 +210,6 @@ export async function completeLogin(event: IpcMainInvokeEvent, redirectUrl: stri
         }) as { access_token?: string; refresh_token?: string; expires_in?: number };
         if (!response.access_token || !response.refresh_token) throw new Error("Discord returned an incomplete OAuth token response.");
 
-        stage = "verifying the Discord account";
         await verifyAccount(response.access_token, currentDiscordUserId);
         tokens = {
             accessToken: response.access_token,
@@ -223,16 +219,13 @@ export async function completeLogin(event: IpcMainInvokeEvent, redirectUrl: stri
             discordUserId: currentDiscordUserId
         };
 
-        stage = "saving encrypted OAuth tokens";
         await saveTokens();
 
-        stage = "creating the Discord VR session";
         await startForAccount(currentDiscordUserId);
         return { connected: true as const };
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        console.error(`[VrStatus] completeLogin failed while ${stage}:`, error);
-        return { connected: false as const, error: `${stage}: ${message}` };
+        return { connected: false as const, error: message };
     }
 }
 
