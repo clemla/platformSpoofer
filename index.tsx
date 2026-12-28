@@ -25,7 +25,7 @@ function notify(text: string, critical = false) {
     showToast({ text, variant: critical ? "critical" : "success" });
 }
 
-async function connectMeta() {
+export async function connectMeta() {
     try {
         const userId = currentUserId();
         if (!userId) throw new Error("Log into Discord first.");
@@ -63,7 +63,7 @@ async function connectMeta() {
     }
 }
 
-async function disconnectMeta() {
+export async function disconnectMeta() {
     try {
         await Native.disconnect();
         notify("Meta connection and local tokens removed.");
