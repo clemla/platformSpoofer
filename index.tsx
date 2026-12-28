@@ -6,9 +6,13 @@
 
 import { definePluginSettings } from "@api/Settings";
 import definePlugin, { OptionType, PluginNative } from "@utils/types";
-import { FluxDispatcher, UserStore, showToast } from "@webpack/common";
+import { FluxDispatcher, OAuth2AuthorizeModal, openModal, UserStore, showToast } from "@webpack/common";
 
 const Native = VencordNative.pluginHelpers.VrStatus as PluginNative<typeof import("./native")>;
+
+const CLIENT_ID = "1417273808645259344";
+const REDIRECT_URI = "https://oculus.com/oauth_account_linking/login_redirect";
+const SCOPES = ["identify", "activities.read", "activities.write"];
 
 let lastUserId: string | null | undefined;
 let accountSyncTimer: ReturnType<typeof setTimeout> | null = null;
@@ -28,6 +32,7 @@ async function syncAccount() {
     try {
         await Native.syncAccount(userId);
     } catch (error) {
+        lastUserId = undefined;
         console.error("[VrStatus]", error);
         notify(`VR status: ${(error as Error).message || error}`, true);
     }
@@ -36,15 +41,43 @@ async function syncAccount() {
 const settings = definePluginSettings({
     connectMeta: {
         type: OptionType.BOOLEAN,
-        description: "Authorize Meta/Discord OAuth for the Discord account currently logged in. Turn on, complete authorization in the browser, then paste the redirect URL below.",
+        description: "Authorize Meta/Discord OAuth inside the Equicord client.",
         default: false,
         onChange: async value => {
             if (!value) return;
             try {
                 const userId = currentUserId();
                 if (!userId) throw new Error("Log into Discord first.");
+
                 await Native.beginLogin(userId);
-                notify("Meta authorization opened in your browser. Paste the final oculus.com redirect URL in the field below.");
+                openModal(props => (
+                    <OAuth2AuthorizeModal
+                        {...props}
+                        scopes={SCOPES}
+                        responseType="code"
+                        redirectUri={REDIRECT_URI}
+                        permissions={0n}
+                        clientId={CLIENT_ID}
+                        cancelCompletesFlow={false}
+                        callback={async ({ location }: { location?: string; }) => {
+                            if (!location) {
+                                settings.store.connectMeta = false;
+                                return;
+                            }
+
+                            try {
+                                const currentId = currentUserId();
+                                if (!currentId) throw new Error("No Discord account is currently logged in.");
+                                await Native.completeLogin(location, currentId);
+                                settings.store.connectMeta = false;
+                                notify("VR status connected. Your account should now show VR.");
+                            } catch (error) {
+                                settings.store.connectMeta = false;
+                                notify(`VR OAuth failed: ${(error as Error).message || error}`, true);
+                            }
+                        }}
+                    />
+                ));
             } catch (error) {
                 settings.store.connectMeta = false;
                 notify(`VR status: ${(error as Error).message || error}`, true);
@@ -64,25 +97,6 @@ const settings = definePluginSettings({
                 notify("VR disconnect failed: " + ((error as Error).message || error), true);
             } finally {
                 settings.store.disconnectMeta = false;
-            }
-        }
-    },
-    oauthRedirectUrl: {
-        type: OptionType.STRING,
-        description: "Paste the complete URL you were redirected to after approving the Meta/Discord authorization.",
-        default: "",
-        onChange: async value => {
-            const url = value.trim();
-            if (!url) return;
-            try {
-                const userId = currentUserId();
-                if (!userId) throw new Error("No Discord account is currently logged in.");
-                await Native.completeLogin(url, userId);
-                settings.store.oauthRedirectUrl = "";
-                settings.store.connectMeta = false;
-                notify("VR status connected. Your account should now show VR.");
-            } catch (error) {
-                notify(`VR OAuth failed: ${(error as Error).message || error}`, true);
             }
         }
     }
