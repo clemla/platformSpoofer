@@ -69,7 +69,7 @@ const settings = definePluginSettings({
                                 const currentId = currentUserId();
                                 if (!currentId) throw new Error("No Discord account is currently logged in.");
                                 const result = await Native.completeLogin(location, currentId);
-                                if (result?.error) throw new Error(result.error);
+                                if ("error" in result && result.error) throw new Error(result.error);
                                 if (!result?.connected) throw new Error("The native process did not confirm the connection.");
                                 settings.store.connectMeta = false;
                                 notify("VR status connected. Your account should now show VR.");
