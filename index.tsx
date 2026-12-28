@@ -5,7 +5,7 @@
  */
 
 import definePlugin, { PluginNative } from "@utils/types";
-import { Button, FluxDispatcher, OAuth2AuthorizeModal, openModal, UserStore, showToast } from "@webpack/common";
+import { FluxDispatcher, OAuth2AuthorizeModal, openModal, UserStore, showToast } from "@webpack/common";
 
 const Native = VencordNative.pluginHelpers.VrStatus as PluginNative<typeof import("./native")>;
 
@@ -78,8 +78,8 @@ function VrStatusSettings() {
                 VR status based on <a href="https://github.com/motaz-darawsha/discord-vr-status" target="_blank" rel="noreferrer">discord-vr-status by motaz-darawsha</a>.
             </div>
             <div style={{ display: "flex", gap: 8 }}>
-                <Button onClick={connectMeta}>Connect Meta</Button>
-                <Button onClick={disconnectMeta}>Disconnect Meta</Button>
+                <button type="button" onClick={connectMeta} style={{ backgroundColor: "var(--button-filled-brand-background)", color: "var(--white-500)", border: 0, borderRadius: 4, padding: "8px 16px", cursor: "pointer", fontWeight: 500 }}>Connect Meta</button>
+                <button type="button" onClick={disconnectMeta} style={{ backgroundColor: "var(--button-secondary-background)", color: "var(--text-normal)", border: 0, borderRadius: 4, padding: "8px 16px", cursor: "pointer", fontWeight: 500 }}>Disconnect Meta</button>
             </div>
         </div>
     );
