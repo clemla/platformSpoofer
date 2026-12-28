@@ -9,6 +9,7 @@
 import { app, safeStorage, type IpcMainInvokeEvent } from "electron";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { createHash, randomBytes } from "node:crypto";
 
 const API = "https://discord.com/api/v10";
 const CLIENT_ID = "1417273808645259344";
@@ -27,6 +28,7 @@ type Tokens = {
 type PendingLogin = {
     discordUserId: string;
     createdAt: number;
+    codeVerifier: string;
 };
 
 let pendingLogin: PendingLogin | null = null;
@@ -167,8 +169,10 @@ async function tick() {
 export async function beginLogin(event: IpcMainInvokeEvent, discordUserId: string) {
     assertSender(event);
     if (!/^\d{17,20}$/.test(discordUserId)) throw new Error("No Discord account is currently logged in.");
-    pendingLogin = { discordUserId, createdAt: Date.now() };
-    return { opened: true };
+    const codeVerifier = randomBytes(32).toString("base64url");
+    const codeChallenge = createHash("sha256").update(codeVerifier).digest("base64url");
+    pendingLogin = { discordUserId, createdAt: Date.now(), codeVerifier };
+    return { opened: true, codeChallenge };
 }
 
 export async function completeLogin(event: IpcMainInvokeEvent, redirectUrl: string, currentDiscordUserId: string) {
@@ -198,6 +202,7 @@ export async function completeLogin(event: IpcMainInvokeEvent, redirectUrl: stri
         const body = new URLSearchParams({
             grant_type: "authorization_code",
             code,
+            code_verifier: pending.codeVerifier,
             redirect_uri: REDIRECT_URI,
             client_id: CLIENT_ID
         });
