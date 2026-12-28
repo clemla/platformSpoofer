@@ -5,6 +5,7 @@
  */
 
 import definePlugin, { PluginNative } from "@utils/types";
+import { settings } from "./settings";
 import { FluxDispatcher, OAuth2AuthorizeModal, openModal, UserStore, showToast } from "@webpack/common";
 
 const Native = VencordNative.pluginHelpers.VrStatus as PluginNative<typeof import("./native")>;
@@ -71,20 +72,6 @@ async function disconnectMeta() {
     }
 }
 
-function VrStatusSettings() {
-    return (
-        <div>
-            <div style={{ marginBottom: 12 }}>
-                VR status based on <a href="https://github.com/motaz-darawsha/discord-vr-status" target="_blank" rel="noreferrer">discord-vr-status by motaz-darawsha</a>.
-            </div>
-            <div style={{ display: "flex", gap: 8 }}>
-                <button type="button" onClick={connectMeta} style={{ backgroundColor: "var(--button-filled-brand-background)", color: "var(--white-500)", border: 0, borderRadius: 4, padding: "8px 16px", cursor: "pointer", fontWeight: 500 }}>Connect Meta</button>
-                <button type="button" onClick={disconnectMeta} style={{ backgroundColor: "var(--button-secondary-background)", color: "var(--text-normal)", border: 0, borderRadius: 4, padding: "8px 16px", cursor: "pointer", fontWeight: 500 }}>Disconnect Meta</button>
-            </div>
-        </div>
-    );
-}
-
 async function syncAccount() {
     const userId = currentUserId();
     if (userId === lastUserId) return;
@@ -101,7 +88,7 @@ export default definePlugin({
     name: "VrStatus",
     description: "Keeps your personal Discord account in VR status while this Equicord client is connected.",
     authors: [{ name: "clem.la", id: 868170669412745216n }],
-    settingsAboutComponent: VrStatusSettings,
+    settings,
 
     start() {
         lastUserId = undefined;
