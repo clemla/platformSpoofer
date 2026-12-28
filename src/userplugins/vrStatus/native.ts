@@ -73,10 +73,12 @@ async function loadTokens(): Promise<Tokens | null> {
 }
 
 async function request(url: string, init: RequestInit = {}) {
+    const headers = new Headers(init.headers);
+    if (!headers.has("Accept")) headers.set("Accept", "application/json");
     const response = await fetch(url, {
         ...init,
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        headers: { Accept: "application/json", ...init.headers }
+        headers
     });
     if (!response.ok) {
         const body = await response.text().catch(() => "");
@@ -227,7 +229,12 @@ async function startForAccount(userId: string) {
     const loaded = await loadTokens();
     if (!loaded || loaded.discordUserId !== userId) return { connected: false };
     activeUserId = userId;
-    await tick();
+    try {
+        await createOrRefreshSession();
+    } catch (error) {
+        activeUserId = null;
+        throw error;
+    }
     if (!keepAlive) {
         keepAlive = setInterval(() => void tick(), INTERVAL_MS);
         keepAlive.unref?.();
