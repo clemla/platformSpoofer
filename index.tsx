@@ -75,7 +75,9 @@ const settings = definePluginSettings({
                                 notify("VR status connected. Your account should now show VR.");
                             } catch (error) {
                                 settings.store.connectMeta = false;
-                                notify(`VR OAuth failed: ${(error as Error).message || error}`, true);
+                                const message = (error as Error).message || String(error);
+                                console.error("[VrStatus] OAuth completion failed:", error);
+                                window.alert(`VR OAuth failed\\n\\n${message}`);
                             }
                         }}
                     />
