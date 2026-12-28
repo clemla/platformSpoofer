@@ -166,7 +166,7 @@ async function tick() {
 
 export async function beginLogin(event: IpcMainInvokeEvent, discordUserId: string) {
     assertSender(event);
-    if (!/^\\d{17,20}$/.test(discordUserId)) throw new Error("No Discord account is currently logged in.");
+    if (!/^\d{17,20}$/.test(discordUserId)) throw new Error("No Discord account is currently logged in.");
     pendingLogin = { discordUserId, createdAt: Date.now() };
     return { opened: true };
 }
