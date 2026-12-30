@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-blue?style=for-the-badge" alt="GPL-3.0-or-later">
 </p>
 
-A private user plugin that keeps your **personal Discord account** in VR status while your Equicord or Vencord client is running.
+An user plugin that keeps your **personal Discord account** in VR status while your Equicord or Vencord client is running.
 
 The VR-session implementation is based on [discord-vr-status by motaz-darawsha](https://github.com/motaz-darawsha/discord-vr-status), adapted for Equicord/Vencord and their in-client OAuth flow.
 
