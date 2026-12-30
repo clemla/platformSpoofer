@@ -103,9 +103,11 @@ async function refreshAccessToken() {
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body
     }) as { access_token?: string; refresh_token?: string; expires_in?: number };
-    if (!response.access_token || !response.refresh_token) throw new Error("Discord returned an incomplete OAuth refresh response.");
+    if (!response.access_token) throw new Error("Discord returned an incomplete OAuth refresh response.");
     tokens.accessToken = response.access_token;
-    tokens.refreshToken = response.refresh_token;
+    // Some OAuth refresh responses omit refresh_token. In that case the
+    // previously stored refresh token remains the valid credential.
+    if (response.refresh_token) tokens.refreshToken = response.refresh_token;
     tokens.expiresAt = Date.now() + (Number(response.expires_in) || 3600) * 1000;
     await saveTokens();
 }
@@ -114,15 +116,30 @@ async function createOrRefreshSession() {
     if (!tokens) throw new Error("Not authenticated.");
     await refreshAccessToken();
     await verifyAccount(tokens.accessToken, tokens.discordUserId);
-    const payload: Record<string, unknown> = {
-        activities: [{ application_id: CLIENT_ID, name: "~~", type: 6, platform: "meta_quest" }]
-    };
-    if (tokens.sessionToken) payload.token = tokens.sessionToken;
-    const result = await request(`${API}/users/@me/headless-sessions`, {
+    const endpoint = `${API}/users/@me/headless-sessions`;
+    const activities = [{ application_id: CLIENT_ID, name: "~~", type: 6, platform: "meta_quest" }];
+    const createSession = (sessionToken: string | null) => request(endpoint, {
         method: "POST",
-        headers: { Authorization: `Bearer ${tokens.accessToken}`, "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-    }) as { token?: string } | null;
+        headers: { Authorization: `Bearer ${tokens!.accessToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+            activities,
+            ...(sessionToken ? { token: sessionToken } : {})
+        })
+    }) as Promise<{ token?: string } | null>;
+
+    let result: { token?: string } | null;
+    try {
+        result = await createSession(tokens.sessionToken);
+    } catch (error) {
+        // A persisted headless-session token can expire or be invalidated while
+        // the OAuth grant is still valid. Discard only that token and create a
+        // fresh session instead of requiring the user to authorize again.
+        if (!tokens.sessionToken) throw error;
+        tokens.sessionToken = null;
+        await saveTokens();
+        result = await createSession(null);
+    }
+
     if (result?.token) {
         tokens.sessionToken = result.token;
         await saveTokens();
