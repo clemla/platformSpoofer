@@ -15,8 +15,9 @@ const REDIRECT_URI = "https://oculus.com/oauth_account_linking/login_redirect";
 const SCOPES = ["identify", "activities.read", "activities.write"];
 
 let lastUserId: string | null | undefined;
-let accountSyncTimer: ReturnType<typeof setInterval> | null = null;
 let startupSyncTimer: ReturnType<typeof setTimeout> | null = null;
+let syncRetryTimer: ReturnType<typeof setTimeout> | null = null;
+let syncRetryAttempt = 0;
 let syncInProgress = false;
 
 function currentUserId() {
@@ -74,6 +75,21 @@ export async function disconnectMeta() {
     }
 }
 
+function scheduleSyncRetry() {
+    if (syncRetryTimer) return;
+
+    // Discord's account and OAuth stores may become ready several seconds
+    // after the plugin starts. Retry with backoff instead of showing errors.
+    const delays = [2_000, 5_000, 10_000, 20_000, 30_000];
+    const delay = delays[Math.min(syncRetryAttempt, delays.length - 1)];
+    syncRetryAttempt++;
+
+    syncRetryTimer = setTimeout(() => {
+        syncRetryTimer = null;
+        void syncAccount();
+    }, delay);
+}
+
 async function syncAccount() {
     if (syncInProgress) return;
 
@@ -86,13 +102,20 @@ async function syncAccount() {
 
         // Only cache the account after the native side confirms the sync.
         // A missing token or a transient startup failure must remain retryable.
-        if (userId && !result?.connected) return;
+        if (userId && !result?.connected) {
+            scheduleSyncRetry();
+            return;
+        }
 
         lastUserId = userId;
-    } catch (error) {
+        syncRetryAttempt = 0;
+        if (syncRetryTimer) clearTimeout(syncRetryTimer);
+        syncRetryTimer = null;
+    } catch {
+        // Background synchronization is intentionally silent. The retry loop
+        // will recover once Discord and the saved OAuth session are ready.
         lastUserId = undefined;
-        const message = (error as Error)?.message || String(error);
-        notify(`Could not synchronize the VR session: ${message}`, true);
+        scheduleSyncRetry();
     } finally {
         syncInProgress = false;
     }
@@ -111,18 +134,19 @@ export default definePlugin({
         // are fully hydrated. Delay the first attempt and keep retrying until
         // the native side confirms that the saved session is active.
         startupSyncTimer = setTimeout(() => void syncAccount(), 3_500);
+        syncRetryAttempt = 0;
         FluxDispatcher.subscribe("CONNECTION_OPEN", syncAccount);
         FluxDispatcher.subscribe("LOGOUT", syncAccount);
-        accountSyncTimer = setInterval(() => void syncAccount(), 15_000);
     },
 
     stop() {
         FluxDispatcher.unsubscribe("CONNECTION_OPEN", syncAccount);
         FluxDispatcher.unsubscribe("LOGOUT", syncAccount);
-        if (accountSyncTimer) clearInterval(accountSyncTimer);
         if (startupSyncTimer) clearTimeout(startupSyncTimer);
-        accountSyncTimer = null;
+        if (syncRetryTimer) clearTimeout(syncRetryTimer);
         startupSyncTimer = null;
+        syncRetryTimer = null;
+        syncRetryAttempt = 0;
         syncInProgress = false;
         void Native.syncAccount(null).catch(() => undefined);
     }
